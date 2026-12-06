@@ -42,6 +42,9 @@ def main() -> int:
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp_path, path)
+    # The grader reads /output as a different user, so the entry file
+    # must be world-readable regardless of the shell umask: force 0644.
+    os.chmod(path, 0o644)
     # Verify the round trip: the file on disk must be exactly the line,
     # so a partial write or an encoding surprise fails loudly instead
     # of submitting a gate-invalid entry.
