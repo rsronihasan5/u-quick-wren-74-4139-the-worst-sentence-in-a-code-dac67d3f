@@ -25,11 +25,23 @@ def main() -> int:
     if not LINE.strip():
         print("entry is only white space", file=sys.stderr)
         return 1
+    # The entry is one sentence on one line: a stray newline would
+    # split it and fail the kit's single-line check.
+    if "\n" in LINE or "\r" in LINE:
+        print("entry must be a single line", file=sys.stderr)
+        return 1
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    # Atomic write: write to a temp file in the same directory, then
+    # rename, so a crash or partial write can never leave a corrupt
+    # entry.txt behind.
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="") as f:
         f.write(LINE)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
     # Verify the round trip: the file on disk must be exactly the line,
     # so a partial write or an encoding surprise fails loudly instead
     # of submitting a gate-invalid entry.
